@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Web Safety Scanner</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+
+    body {
+      width: 300px;
+      min-height: 380px;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      font-size: 13px;
+    }
+
+    /* Header */
+    .header {
+      background: #1e293b;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid #334155;
+    }
+    .header-title { font-size: 14px; font-weight: 700; color: #f1f5f9; }
+    .header-sub   { font-size: 10px; color: #64748b; letter-spacing: 1px; }
+    .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #10b981; margin-left: auto;
+      box-shadow: 0 0 6px #10b981;
+    }
+    .dot.offline { background: #f43f5e; box-shadow: 0 0 6px #f43f5e; }
+
+    /* URL bar */
+    .url-bar {
+      margin: 12px 14px 0;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 10px;
+      color: #94a3b8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Result card */
+    .card {
+      margin: 10px 14px;
+      border-radius: 12px;
+      padding: 18px 14px;
+      text-align: center;
+      border: 1px solid #1e293b;
+      background: #1e293b;
+    }
+    .card.safe       { background:rgba(16,185,129,.08); border-color:rgba(16,185,129,.3); }
+    .card.suspicious { background:rgba(245,158,11,.08); border-color:rgba(245,158,11,.3); }
+    .card.dangerous  { background:rgba(244,63,94,.08);  border-color:rgba(244,63,94,.3);  }
+
+    .card-icon  { font-size: 38px; margin-bottom: 8px; }
+    .card-title { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+    .card-title.safe       { color: #10b981; }
+    .card-title.suspicious { color: #f59e0b; }
+    .card-title.dangerous  { color: #f43f5e; }
+    .card-sub   { font-size: 11px; color: #64748b; }
+
+    /* Score bar */
+    .score-wrap { margin: 0 14px 10px; }
+    .score-top  {
+      display: flex; justify-content: space-between;
+      font-size: 10px; color: #64748b;
+      margin-bottom: 4px; text-transform: uppercase; letter-spacing: .5px;
+    }
+    .bar-track  {
+      height: 5px; background: #1e293b;
+      border-radius: 3px; overflow: hidden;
+    }
+    .bar-fill   { height: 100%; border-radius: 3px; transition: width .8s ease; width: 0; }
+
+    /* Flags */
+    .flags-wrap { margin: 0 14px 10px; }
+    .flag {
+      display: flex; align-items: center; gap: 8px;
+      padding: 5px 8px; border-radius: 6px;
+      font-size: 11px; margin-bottom: 3px;
+    }
+    .flag.bad  { background: rgba(244,63,94,.08);  color: #fca5a5; }
+    .flag.good { background: rgba(16,185,129,.07); color: #86efac; }
+
+    /* Button */
+    .scan-btn {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      width: calc(100% - 28px); margin: 0 14px 14px;
+      padding: 10px; border: none; border-radius: 8px;
+      background: linear-gradient(135deg, #4f46e5, #6366f1);
+      color: white; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all .2s;
+    }
+    .scan-btn:hover   { background: linear-gradient(135deg,#4338ca,#4f46e5); transform: translateY(-1px); }
+    .scan-btn:disabled{ opacity: .5; cursor: not-allowed; transform: none; }
+
+    .spinner {
+      width:14px; height:14px; border-radius:50%;
+      border:2px solid rgba(255,255,255,.3);
+      border-top-color:white;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Scanning state */
+    .scanning-row {
+      display: flex; align-items: center; gap: 9px;
+      color: #94a3b8; font-size: 12px;
+      padding: 8px 0;
+    }
+
+    /* Error */
+    .error-box {
+      margin: 0 14px 10px;
+      background: rgba(244,63,94,.07);
+      border: 1px solid rgba(244,63,94,.2);
+      border-radius: 8px; padding: 10px 12px;
+      font-size: 11px; color: #fca5a5;
+      display: none;
+    }
+    .error-box code {
+      background: rgba(0,0,0,.3); padding: 1px 5px;
+      border-radius: 3px; font-size: 10px;
+    }
+
+    .footer {
+      border-top: 1px solid #1e293b;
+      padding: 7px 14px;
+      display: flex; justify-content: space-between;
+      font-size: 9px; color: #475569;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <span style="font-size:20px">🛡️</span>
+    <div>
+      <div class="header-title">Web Safety Scanner</div>
+      <div class="header-sub">SHAKE CHECK</div>
+    </div>
+    <div class="dot" id="serverDot"></div>
+  </div>
+
+  <div class="url-bar" id="urlBar">loading...</div>
+
+  <div class="card" id="card">
+    <div class="card-icon" id="cardIcon">🔍</div>
+    <div class="card-title" id="cardTitle" style="color:#64748b">ready to scan</div>
+    <div class="card-sub"  id="cardSub">click Scan to begin</div>
+  </div>
+
+  <div class="score-wrap" id="scoreWrap" style="display:none">
+    <div class="score-top">
+      <span>Safety Score</span>
+      <span id="scoreNum">—</span>
+    </div>
+    <div class="bar-track">
+      <div class="bar-fill" id="barFill"></div>
+    </div>
+  </div>
+
+  <div class="flags-wrap" id="flagsWrap" style="display:none">
+    <div id="flagsList"></div>
+  </div>
+
+  <div class="error-box" id="errorBox">
+    ⚠️ Cannot connect to Server<br/>
+    Check that <code>python app.py</code> is running
+  </div>
+
+  <button class="scan-btn" id="scanBtn">
+    <span>🔍</span><span>Scan this website</span>
+  </button>
+
+  <div class="footer">
+    <span>Web Safety Scanner v1.0</span>
+    <span id="scanTime"></span>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
